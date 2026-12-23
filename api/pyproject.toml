@@ -1,0 +1,40 @@
+[project]
+name = "api"
+version = "0.1.0"
+description = "DevStash v2 core API (FastAPI)"
+# Pinned to 3.12 like ../devstash/ai-service, so local, CI and Docker run the same interpreter.
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.168.4",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Lets tests `import app` without packaging the service.
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F = pyflakes+pycodestyle, I = import sorting, B = bugbear, UP = modern syntax
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+# Tests are type-checked too: a wrong type in a test hides a wrong assumption about the API.
+files = ["app", "tests"]
+plugins = ["pydantic.mypy"]
