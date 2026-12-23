@@ -1,0 +1,7 @@
+# Only what the image copies. Above all, keep .env (secrets) and the local .venv out.
+*
+!pyproject.toml
+!uv.lock
+!app
+!tests
+**/__pycache__

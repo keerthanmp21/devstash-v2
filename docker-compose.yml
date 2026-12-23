@@ -1,0 +1,36 @@
+# Dev stack: `docker compose up --build`, then open http://localhost:5173
+services:
+  api:
+    build: ./api
+    env_file:
+      # Optional so a fresh clone starts without it; copy api/.env.example to api/.env.
+      - path: ./api/.env
+        required: false
+    environment:
+      # This file is the dev stack. `environment` beats env_file, and without it the image's
+      # production default would apply. api/.env is for secrets (e.g. DATABASE_URL later).
+      ENVIRONMENT: development
+    ports:
+      # 8080 on the host: 8000 is taken by another container on this machine.
+      - "8080:8080"
+    # --reload + bind mount: edits to api/app restart the server without a rebuild.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--reload"]
+    volumes:
+      - ./api/app:/app/app:ro
+
+  web:
+    build: ./web
+    environment:
+      # Inside the compose network the api is reachable by its service name, not localhost.
+      API_PROXY_TARGET: http://api:8080
+    ports:
+      - "5173:5173"
+    volumes:
+      # Only source is mounted; node_modules stays the image's Linux build.
+      - ./web/src:/app/src
+      - ./web/index.html:/app/index.html
+      - ./web/public:/app/public
+    depends_on:
+      api:
+        # Wait for the Dockerfile HEALTHCHECK, so the first page load doesn't hit a dead proxy.
+        condition: service_healthy
