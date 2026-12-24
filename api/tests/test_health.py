@@ -36,8 +36,25 @@ def test_healthz_is_only_served_under_api_prefix(client: TestClient) -> None:
     assert client.get("/healthz").status_code == 404
 
 
-def test_invalid_environment_fails_at_startup(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_settings_reject_unknown_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ENVIRONMENT", "prod")
 
     with pytest.raises(ValidationError):
         Settings()
+
+
+def test_app_refuses_to_start_with_invalid_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    # monkeypatch.setenv undoes itself after the test, so ENVIRONMENT=test is back for the rest.
+    monkeypatch.setenv("ENVIRONMENT", "prod")
+    # get_settings is cached: an earlier test may already hold a valid Settings, which would
+    # let startup "succeed" without ever reading ENVIRONMENT=prod.
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(ValidationError):
+            # Only `with` runs the app's startup (lifespan); a bare TestClient(app) skips it
+            # and would hide the bug until the first request.
+            with TestClient(app):
+                pass
+    finally:
+        # finally: even if this test fails, later tests must not inherit a cache built here.
+        get_settings.cache_clear()
